@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gelnica Meteo · Vevor LIVE Dashboard</title>
+  <style>
+    :root {
+      --bg: #070b12;
+      --surface: #111827;
+      --surface-2: #151f31;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --spark-bg: rgba(15, 23, 42, 0.55);
+    }
+    body.theme-light {
+      --bg: #d9e3ee;
+      --surface: #edf2f7;
+      --surface-2: #e1e8f0;
+      --border: rgba(30, 41, 59, 0.16);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0369a1;
+      --spark-bg: rgba(255, 255, 255, 0.58);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 18px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+      background: var(--bg); color: var(--text); font-variant-numeric: tabular-nums;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+    .wrap { max-width: 1380px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 14px 18px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+    .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+
+    .alert-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 16px; border-radius: 14px;
+      background: rgba(3, 105, 161, 0.11); border: 1px solid rgba(56, 189, 248, 0.30); font-size: 13px;
+    }
+    .alert-banner.freeze { background: rgba(239, 68, 68, 0.14); border-color: rgba(248, 113, 113, 0.45); }
+    .alert-banner.thaw { background: rgba(245, 158, 11, 0.14); border-color: rgba(251, 191, 36, 0.45); }
+    .alert-banner.wx-alert { background: rgba(168, 85, 247, 0.15); border-color: rgba(192, 132, 252, 0.45); }
+
+    .load-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 600; border: 1px solid var(--border); background: var(--surface-2);
+    }
+    .load-pill.low { color: #4ade80; border-color: rgba(74, 222, 128, 0.35); }
+    .load-pill.mod { color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); }
+    .load-pill.high { color: #fbbf24; border-color: rgba(251, 191, 36, 0.4); }
+    .load-pill.ext { color: #f87171; border-color: rgba(248, 113, 113, 0.45); }
+    body.theme-light .load-pill.low { color: #15803d; }
+    body.theme-light .load-pill.mod { color: #0369a1; }
+    body.theme-light .load-pill.high { color: #b45309; }
+    body.theme-light .load-pill.ext { color: #b91c1c; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .seg { display: inline-flex; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--surface-2); }
+    select, input[type="date"], button {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 12px; font-size: 13px; cursor: pointer;
+    }
+    button.active { background: rgba(56, 189, 248, 0.24); border-color: rgba(3, 105, 161, 0.55); font-weight: 700; }
+    .seg button { border: 0; border-radius: 0; background: transparent; color: var(--muted); }
+    .seg button.active { background: rgba(56, 189, 248, 0.24); font-weight: 700; color: var(--text); }
+
+    .grid-top { display: grid; grid-template-columns: 1.5fr 1.05fr; gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; position: relative; overflow: hidden; }
+    .eyebrow { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+
+    .cycle-card { background: radial-gradient(280px 140px at 88% 14%, rgba(56, 189, 248, 0.16), transparent 70%), var(--surface); }
+    .cycle-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .outfit-box { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 11.5px; }
+    .outfit-box small { display: block; color: var(--muted); font-size: 10.5px; }
+
+    .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-top: 8px; }
+    .hero-temp { font-size: 56px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; display: inline-flex; align-items: center; gap: 12px; }
+    .hero-cond { margin-top: 10px; font-size: 14px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+    .hero-meta { text-align: right; font-size: 13.5px; line-height: 1.65; color: var(--muted); }
+    .hero-meta strong { color: var(--text); font-weight: 600; }
+
+    .hourly { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin-top: 18px; }
+    .hour-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; text-align: center; font-size: 12.5px; }
+    .hour-item .t { color: var(--muted); }
+    .hour-item .ico { display: flex; justify-content: center; align-items: center; height: 32px; margin: 4px 0; }
+    .hour-item .v { font-weight: 600; }
+
+    .arc-wrap { display: flex; flex-direction: column; justify-content: space-between; height: calc(100% - 34px); }
+    .arc-svg { width: 100%; max-height: 158px; margin-top: 2px; overflow: visible; }
+    .sun-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .sun-row strong { color: var(--text); }
+    .moon-strip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 9px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+    .moon-left { display: flex; align-items: center; gap: 10px; }
+    .moon-left strong { display: block; font-size: 13px; color: var(--text); }
+
+    .kpi-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .kpi-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .kpi-main-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; margin-top: 10px; }
+    .kpi-val { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; }
+    .kpi-sub { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+
+    .spark-wrap { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 10px; background: var(--spark-bg); border: 1px solid var(--border); }
+    .spark-svg { width: 100%; height: 42px; overflow: visible; display: block; }
+    .spark-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+
+    .dew-inline { display: inline-flex; align-items: center; gap: 6px; margin-top: 7px; padding: 3px 8px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+    .dew-inline strong { color: var(--text); }
+    .kpi-ico { width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border); }
+    .wind-needle { transform-origin: 24px 24px; transition: transform 0.5s ease; }
+
+    .trend { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; line-height: 1.3; }
+    .trend.flat { color: #4ade80; background: rgba(34, 197, 94, 0.14); border-color: rgba(74, 222, 128, 0.32); }
+    .trend.chg { color: #f87171; background: rgba(239, 68, 68, 0.15); border-color: rgba(248, 113, 113, 0.35); }
+    .trend.rad { color: #d8b4fe; background: rgba(168, 85, 247, 0.20); border-color: rgba(216, 180, 254, 0.45); }
+
+    .rain-wide { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; align-items: center; margin-top: 10px; }
+    .rain-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+    .rain-badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; background: rgba(3, 105, 161, 0.14); color: var(--accent); border: 1px solid rgba(3, 105, 161, 0.30); margin-top: 5px; }
+    .rain-drop-svg { width: 46px; height: 54px; flex-shrink: 0; }
+    .rain-wave { transform-box: fill-box; transform-origin: center; animation: rainWave 2.6s ease-in-out infinite; }
+    @keyframes rainWave { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+
+    .gauge-drum { position: relative; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; min-height: 98px; cursor: pointer; }
+    .gauge-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .gauge-period { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: 0.04em; }
+    .gauge-val { font-size: 24px; font-weight: 700; margin-top: 6px; transition: transform 0.35s ease, opacity 0.35s ease; }
+    .gauge-val.flip { opacity: 0.25; transform: translateY(-4px); }
+    .gauge-dots { display: flex; gap: 5px; margin-top: 8px; }
+    .gauge-dots span { width: 16px; height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.30); }
+    .gauge-dots span.on { background: var(--accent); }
+    .gauge-spin-ico { display: inline-block; transition: transform 0.5s ease; }
+
+    .solar-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+    .solar-strip strong { color: var(--text); }
+
+    .forecast-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .forecast-tabs { display: inline-flex; gap: 6px; }
+    .days { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+    .day-row { display: grid; grid-template-columns: 46px 34px 92px 1fr 94px; align-items: center; gap: 10px; font-size: 13.5px; padding: 5px 8px; border-radius: 10px; cursor: pointer; }
+    .day-row:hover { background: rgba(148, 163, 184, 0.14); }
+    .day-rain { font-size: 12px; color: var(--accent); white-space: nowrap; font-weight: 600; }
+    .bar-track { height: 7px; border-radius: 999px; background: rgba(148, 163, 184, 0.22); position: relative; overflow: hidden; }
+    .bar-fill { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: linear-gradient(90deg, #0284c7, #f59e0b); }
+    .day-range { text-align: right; color: var(--muted); }
+    .day-range strong { color: var(--text); }
+
+    .hour-forecast-grid { display: grid; grid-template-columns: repeat(48, minmax(84px, 1fr)); gap: 8px; margin-top: 12px; overflow-x: auto; padding-bottom: 6px; }
+    .hf-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 8px; text-align: center; font-size: 12px; }
+    .hf-day { font-size: 10.5px; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+    .hf-rain { color: var(--accent); margin-top: 4px; font-weight: 600; }
+
+    .history-backdrop { position: fixed; inset: 0; z-index: 80; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(5px); }
+    .history-backdrop.open { display: flex; }
+    .history-modal { width: min(1280px, 100%); max-height: 92vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .history-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .history-head h2 { margin: 0; font-size: 18px; }
+    .history-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .history-focus { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); font-size: 13px; }
+    .history-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+    .hstat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .hstat strong { display: block; font-size: 16px; margin-top: 3px; }
+    .hstat small { color: var(--muted); font-size: 11px; }
+    .history-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .history-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+    .history-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .history-svg { width: 100%; height: 168px; display: block; margin-top: 6px; cursor: crosshair; }
+    .history-table-wrap { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; }
+    table.htable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.htable th, table.htable td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    table.htable th { position: sticky; top: 0; background: var(--surface); color: var(--muted); font-weight: 600; }
+
+    .wx-svg { display: block; overflow: visible; }
+    .wx-spin { transform-origin: 32px 32px; animation: wxSpin 14s linear infinite; }
+    .wx-float { animation: wxFloat 3.4s ease-in-out infinite; }
+    .wx-pulse { animation: wxPulse 2.8s ease-in-out infinite; }
+    .wx-drop-1 { animation: wxDrop 1.3s ease-in infinite; }
+    .wx-drop-2 { animation: wxDrop 1.3s ease-in 0.45s infinite; }
+    .wx-drop-3 { animation: wxDrop 1.3s ease-in 0.9s infinite; }
+    @keyframes wxSpin { to { transform: rotate(360deg); } }
+    @keyframes wxFloat { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(2.4px); } }
+    @keyframes wxPulse { 0%, 100% { opacity: 0.72; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.04); } }
+    @keyframes wxDrop { 0% { transform: translateY(-3px); opacity: 0; } 25% { opacity: 0.95; } 100% { transform: translateY(9px); opacity: 0; } }
+
+    .indoor-badge { position: fixed; right: 16px; bottom: 14px; z-index: 40; display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; font-size: 12px; background: var(--surface); border: 1px solid var(--border); color: var(--muted); cursor: pointer; }
+    .indoor-badge .idot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+    @media (max-width: 1120px) { .grid-top, .kpi-grid-3, .history-grid, .history-stats { grid-template-columns: 1fr 1fr; } .rain-wide { grid-template-columns: 1fr; } .hourly { grid-template-columns: repeat(4, 1fr); } }
+    @media (max-width: 680px) { .grid-top, .kpi-grid-3, .history-grid, .history-stats { grid-template-columns: 1fr; } .day-row { grid-template-columns: 40px 28px 78px 1fr 82px; } }
+  
+    .card-span-all { grid-column: 1 / -1; }
+    .cams-backdrop { position: fixed; inset: 0; z-index: 85; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(2, 6, 23, 0.80); backdrop-filter: blur(5px); }
+    .cams-backdrop.open { display: flex; }
+    .cams-modal { width: min(1120px, 100%); max-height: 90vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .cams-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .cam-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .cam-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: rgba(2, 6, 23, 0.65); border: 1px solid var(--border); display: grid; place-items: center; }
+    .cam-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .cam-fallback { padding: 14px; text-align: center; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+    .cam-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+    .cam-foot a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    @media (max-width: 820px) { .card-span-all { grid-column: auto; } .cams-grid { grid-template-columns: 1fr; } }
+
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Gelnica Meteo · Vevor LIVE Dashboard</h1>
+        <div class="status-row">
+          <span class="dot" id="statusDot"></span>
+          <span id="statusText">Načítavam údaje zo stanice…</span>
+          <span class="load-pill low" id="loadPill">Záťaž: —</span>
+        </div>
+      </div>
+      <div class="controls">
+        <button type="button" id="historyBtn">História merania</button>
+        <button type="button" id="camsBtn">Webkamery</button>
+        <select id="sceneSelect" aria-label="Scéna">
+          <option value="auto" selected>Scéna: Auto (čas + počasie)</option>
+          <option value="day">Scéna: Deň</option>
+          <option value="night">Scéna: Noc</option>
+        </select>
+        <div class="seg" role="group" aria-label="Téma">
+          <button type="button" data-theme="auto">Auto</button>
+          <button type="button" data-theme="light">Svetlý</button>
+          <button type="button" data-theme="dark" class="active">Tmavý</button>
+        </div>
+        <button type="button" id="refreshBtn">Obnoviť</button>
+      </div>
+    </header>
+
+    <div class="alert-banner" id="alertBanner" role="status">
+      <span id="alertText">Gelnica: bez aktívnych výstrah.</span>
+    </div>
+
+    <section class="grid-top">
+      <div class="card">
+        <div class="eyebrow">Lokálne meranie (Vevor IGELNI24) + predpoveď</div>
+        <div class="hero-top">
+          <div>
+            <div class="hero-temp">
+              <span id="heroTemp">—°C</span>
+              <span class="trend flat" id="trendHero">→</span>
+            </div>
+            <div class="hero-cond">
+              <span id="heroIcon"></span>
+              <span id="heroCondText">Načítavam…</span>
+            </div>
+          </div>
+          <div class="hero-meta">
+            <div>Pocitovo: <strong id="feelsLike">—</strong></div>
+            <div>Rosný bod: <strong id="dewPoint">—</strong></div>
+            <div>Záťaž: <strong id="loadDetail">—</strong></div>
+          </div>
+        </div>
+        <div class="hourly" id="hourlyGrid"></div>
+      </div>
+
+      <div class="card cycle-card" id="cycleCard">
+        <div class="cycle-head">
+          <div class="eyebrow">Denno-nočný cyklus (Gelnica)</div>
+          <div class="outfit-box" id="outfitBox">
+            <span id="outfitSvgWrap"></span>
+            <div>
+              <strong id="outfitTitle">Zimná vrstva</strong>
+              <small id="outfitSub">bunda + čiapka</small>
+            </div>
+          </div>
+        </div>
+        <div class="arc-wrap">
+          <svg class="arc-svg" viewBox="0 0 320 144" aria-hidden="true">
+            <path d="M 24 122 A 136 92 0 0 1 296 122" fill="none" stroke="rgba(148,163,184,0.34)" stroke-width="5" stroke-linecap="round" />
+            <path id="sunArcActive" d="M 24 122 A 136 92 0 0 1 296 122" fill="none" stroke="#fbbf24" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="420" stroke-dashoffset="420" opacity="0.2" />
+            <g id="celestialMarker" transform="translate(296, 122)">
+              <circle id="celestialHalo" r="25" fill="#fbbf24" opacity="0.2" />
+              <g id="celestialIcon"></g>
+            </g>
+          </svg>
+          <div class="sun-row">
+            <div>Východ: <strong id="sunrise">—</strong></div>
+            <div>Dĺžka dňa: <strong id="dayLen">—</strong></div>
+            <div>Západ: <strong id="sunset">—</strong></div>
+          </div>
+          <div class="moon-strip">
+            <div class="moon-left">
+              <span id="moonSvgWrap"></span>
+              <div>
+                <strong id="moonPhaseName">Mesačná fáza</strong>
+                <span id="moonDetail">—</span>
+              </div>
+            </div>
+            <span id="sceneLabel">Auto</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="kpi-grid-3">
+      <div class="card">
+        <div class="kpi-head"><span class="eyebrow">1. Teplota</span><span class="trend flat" id="trendTemp">→</span></div>
+        <div class="kpi-main-row">
+          <div><div class="kpi-val" id="kpiTemp">—</div><div class="kpi-sub">Exteriér Vevor</div></div>
+          <div class="spark-wrap"><svg class="spark-svg" id="sparkTemp" viewBox="0 0 140 42"></svg><div class="spark-meta"><span id="sparkTempMin">min —</span><span id="sparkTempMax">max —</span></div></div>
+          <div class="kpi-ico" id="thermoIcoWrap" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="kpi-head"><span class="eyebrow">2. Vlhkosť</span><span class="trend flat" id="trendHum">→</span></div>
+        <div class="kpi-main-row">
+          <div>
+            <div class="kpi-val" id="kpiHum">—</div>
+            <div class="dew-inline"><span>Rosný bod: <strong id="kpiDew">—</strong></span><span class="trend flat" id="trendDew" style="padding:1px 6px;font-size:11px;">→</span></div>
+          </div>
+          <div class="spark-wrap"><svg class="spark-svg" id="sparkHum" viewBox="0 0 140 42"></svg><div class="spark-meta"><span id="sparkHumMin">min —</span><span id="sparkHumMax">max —</span></div></div>
+          <div class="kpi-ico" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2"><path d="M12 2.8 C12 2.8 5 11.2 5 15.8 A7 7 0 0 0 19 15.8 C19 11.2 12 2.8 12 2.8 Z" /></svg></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="kpi-head"><span class="eyebrow">3. Tlak vzduchu</span><span class="trend flat" id="trendPress">→</span></div>
+        <div class="kpi-main-row">
+          <div><div class="kpi-val" id="kpiPress">—</div><div class="kpi-sub" id="kpiPressSub">Trend: stabilný</div></div>
+          <div class="spark-wrap"><svg class="spark-svg" id="sparkPress" viewBox="0 0 140 42"></svg><div class="spark-meta"><span id="sparkPressMin">min —</span><span id="sparkPressMax">max —</span></div></div>
+          <div class="kpi-ico" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" stroke-width="2"><circle cx="12" cy="12" r="9" /><path d="M12 12 L16.5 8.5" /></svg></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="kpi-head"><span class="eyebrow">4. Rýchlosť vetra</span><span class="trend flat" id="trendWind">→</span></div>
+        <div class="kpi-main-row">
+          <div><div class="kpi-val" id="kpiWind">—</div><div class="kpi-sub" id="kpiGust">Nárazy: —</div></div>
+          <div class="spark-wrap"><svg class="spark-svg" id="sparkWind" viewBox="0 0 140 42"></svg><div class="spark-meta"><span id="sparkWindMin">min —</span><span id="sparkWindMax">max —</span></div></div>
+          <div class="kpi-ico" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2"><path d="M3 9h12a3 3 0 1 0-3-3" /><path d="M3 15h15a3 3 0 1 1-3 3" /></svg></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="kpi-head"><span class="eyebrow">5. Smer vetra</span><span class="trend flat" id="trendDir">→</span></div>
+        <div class="kpi-main-row">
+          <div><div class="kpi-val" id="kpiDir">—</div><div class="kpi-sub" id="kpiDirSub">— · Priemer: —</div></div>
+          <div class="spark-wrap"><svg class="spark-svg" id="sparkDir" viewBox="0 0 140 42"></svg><div class="spark-meta"><span id="sparkDirMin">min —</span><span id="sparkDirMax">max —</span></div></div>
+          <div class="kpi-ico" style="width:50px;height:50px;" aria-hidden="true">
+            <svg width="42" height="42" viewBox="0 0 48 48">
+              <circle cx="24" cy="24" r="19" fill="none" stroke="rgba(100,116,139,0.45)" stroke-width="1.6" />
+              <g id="windCompassNeedle" class="wind-needle"><polygon points="24,7 28,24 24,21 20,24" fill="#0284c7" /><polygon points="24,41 27,24 24,27 21,24" fill="#64748b" /></g>
+              <circle cx="24" cy="24" r="2.2" fill="#0284c7" />
+            </svg>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="kpi-head"><span class="eyebrow">6. Zrážky (kvapka + zrážkomer)</span><span class="trend flat" id="trendRain">→</span></div>
+        <div class="rain-wide">
+          <div class="rain-box">
+            <div><div class="eyebrow" style="font-size:10.5px;">Aktuálny dážď</div><div class="kpi-val" id="rainRateVal" style="font-size:24px;margin-top:4px;">0.0 mm/h</div><span class="rain-badge" id="rainIntensityBadge">Bez zrážok</span></div>
+            <svg class="rain-drop-svg" viewBox="0 0 48 56" aria-hidden="true">
+              <defs><clipPath id="dropClip"><path d="M24 4 C24 4 8 24 8 36.5 A16 16 0 0 0 40 36.5 C40 24 24 4 24 4 Z" /></clipPath></defs>
+              <path d="M24 4 C24 4 8 24 8 36.5 A16 16 0 0 0 40 36.5 C40 24 24 4 24 4 Z" fill="rgba(56,189,248,0.08)" stroke="rgba(100,116,139,0.5)" stroke-width="2" />
+              <g clip-path="url(#dropClip)">
+                <rect id="rainFillRect" x="0" y="56" width="48" height="0" fill="#38bdf8" opacity="0.82" />
+                <path id="rainWavePath" class="rain-wave" d="M-8 56 Q 4 52, 16 56 T 40 56 T 64 56 L 64 66 L -8 66 Z" fill="#bae6fd" opacity="0.65" />
+              </g>
+            </svg>
+          </div>
+          <div class="gauge-drum" id="rainGaugeDrum" title="Kliknutím prepneš obdobie zrážkomera">
+            <div class="gauge-top"><span class="gauge-period" id="gaugePeriodLabel">1H</span><span class="gauge-spin-ico" id="gaugeSpinIcon">↻</span></div>
+            <div class="gauge-val" id="gaugeVal">—</div>
+            <div class="gauge-dots" id="gaugeDots"><span class="on"></span><span></span><span></span><span></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card card-span-all">
+        <div class="kpi-head"><span class="eyebrow">7. Slnečné svetlo (odhad z W/m²)</span><span class="trend flat" id="trendLux">→</span></div>
+        <div class="kpi-main-row">
+          <div><div class="kpi-val" id="kpiCardLux">—</div><div class="kpi-sub" id="kpiCardLuxSub">Žiarenie: — · UV: —</div></div>
+          <div class="spark-wrap"><svg class="spark-svg" id="sparkLux" viewBox="0 0 140 42"></svg><div class="spark-meta"><span id="sparkLuxMin">min —</span><span id="sparkLuxMax">max —</span></div></div>
+          <div class="kpi-ico" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#eab308" stroke-width="2">
+              <circle cx="12" cy="12" r="4.5" />
+              <path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77" />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="solar-strip">
+      <span>UV index: <strong id="kpiUv">—</strong> · Slnečné žiarenie: <strong id="kpiSolar">—</strong> · Osvetlenie: <strong id="kpiLux">—</strong></span>
+      <span>Zrážkomer rotuje každých 4 s (1h → 24h → 7d → 30d)</span>
+    </div>
+
+    <section class="card">
+      <div class="forecast-head">
+        <div class="eyebrow" id="forecastTitle">7-dňová predpoveď (klikni na riadok pre hodinovú)</div>
+        <div class="forecast-tabs">
+          <button type="button" id="tabDaily" class="active">Dni (zrážky + %)</button>
+          <button type="button" id="tabHourly">Hodinová (48h)</button>
+        </div>
+      </div>
+      <div class="days" id="dailyList"></div>
+      <div class="hour-forecast-grid" id="hourlyForecastList" style="display:none;"></div>
+    </section>
+  </div>
+
+  <div class="history-backdrop" id="historyModal" role="dialog" aria-modal="true" aria-label="História merania">
+    <div class="history-modal">
+      <div class="history-head">
+        <h2>História merania · Gelnica</h2>
+        <div class="history-toolbar">
+          <button type="button" data-hmode="24h" class="hmode active">24h</button>
+          <button type="button" data-hmode="48h" class="hmode">48h</button>
+          <button type="button" data-hmode="7d" class="hmode">7 dní</button>
+          <button type="button" data-hmode="month" class="hmode">Mesiac</button>
+          <button type="button" data-hmode="year" class="hmode">Rok</button>
+          <input type="date" id="historyDateInput" aria-label="Vyber deň" />
+          <button type="button" id="historyTodayBtn">Dnes</button>
+          <button type="button" id="exportCsvBtn">Export CSV</button>
+          <button type="button" id="closeHistoryBtn">Zavrieť</button>
+        </div>
+      </div>
+
+      <div class="history-focus" id="historyFocus">
+        <span id="historyFocusHint">Nájdi myšou bod v grafe pre presné hodnoty.</span>
+        <strong id="historyFocusTime">—</strong>
+      </div>
+
+      <div class="history-stats" id="historyStats"></div>
+
+      <div class="history-grid">
+        <div class="history-card">
+          <div class="history-card-head"><span class="eyebrow">Teplota (°C)</span><strong id="hValTemp">—</strong></div>
+          <svg class="history-svg" id="histTempSvg" viewBox="0 0 560 168"></svg>
+        </div>
+        <div class="history-card">
+          <div class="history-card-head"><span class="eyebrow">Vlhkosť (%) & Tlak (hPa)</span><strong id="hValHum">—</strong></div>
+          <svg class="history-svg" id="histHumSvg" viewBox="0 0 560 168"></svg>
+        </div>
+        <div class="history-card">
+          <div class="history-card-head"><span class="eyebrow">Vietor (km/h) & Zrážky (mm)</span><strong id="hValWind">—</strong></div>
+          <svg class="history-svg" id="histWindSvg" viewBox="0 0 560 168"></svg>
+        </div>
+        <div class="history-card">
+          <div class="history-card-head"><span class="eyebrow">Slnečné svetlo (lx · odhad z W/m²)</span><strong id="hValLux">—</strong></div>
+          <svg class="history-svg" id="histLuxSvg" viewBox="0 0 560 168"></svg>
+        </div>
+      </div>
+
+      <div class="history-table-wrap">
+        <table class="htable">
+          <thead>
+            <tr>
+              <th>Obdobie / čas</th>
+              <th>Teplota</th>
+              <th>Vlhkosť</th>
+              <th>Tlak</th>
+              <th>Vietor</th>
+              <th>Zrážky</th>
+              <th>Svetlo (lx)</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  
+  <div class="cams-backdrop" id="camsModal" role="dialog" aria-modal="true" aria-label="Webkamery v okolí Gelnice">
+    <div class="cams-modal">
+      <div class="history-head">
+        <h2>Webkamery v okolí Gelnice</h2>
+        <button type="button" id="closeCamsBtn">Zavrieť</button>
+      </div>
+      <div class="cams-grid" id="camsGrid"></div>
+    </div>
+  </div>
+
+  <button type="button" class="indoor-badge" id="indoorBadge">
+    <span class="idot"></span><span>Dnu</span><strong id="indoorText">--.-°C · --%</strong>
+  </button>
+
+  <script>
+    const LAT = 48.854261, LON = 20.927067;
+    const LUX_PER_WM2 = 120;
+    const DIRS = ["S","SSV","SV","VSV","V","VJV","JV","JJV","J","JJZ","JZ","ZJZ","Z","ZSZ","SZ","SSZ"];
+    const PREV_KEY = "gl5_prev_metrics_v2", HIST_KEY = "gl5_history_v1", ZERO_CROSS_KEY = "gl5_zero_cross_v1";
+    const fmtTemp = (v, dec = 1) => (typeof v === "number" && Number.isFinite(v) ? `${(Math.abs(v) < 0.05 ? 0 : v).toFixed(dec)}°C` : "—");
+    const degToDir = (deg) => (typeof deg === "number" && Number.isFinite(deg) ? DIRS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16] : "—");
+    const wm2ToLux = (wm2) => (typeof wm2 === "number" && Number.isFinite(wm2) ? Math.max(0, Math.round(wm2 * LUX_PER_WM2)) : null);
+
+    let rainGaugeItems = [
+      { key: "1h", label: "1H", value: null }, { key: "24h", label: "24H", value: null },
+      { key: "7d", label: "7D", value: null }, { key: "30d", label: "30D", value: null }
+    ];
+    let rainGaugeIdx = 0, forecastMode = "daily", lastOm = null, historyMode = "24h", historyDate = "", historyRows = [];
+
+    function renderRainGauge() {
+      const valEl = document.getElementById("gaugeVal"), lblEl = document.getElementById("gaugePeriodLabel");
+      const icoEl = document.getElementById("gaugeSpinIcon"), dots = document.querySelectorAll("#gaugeDots span");
+      const item = rainGaugeItems[rainGaugeIdx] || rainGaugeItems[0];
+      valEl.classList.add("flip"); icoEl.style.transform = `rotate(${rainGaugeIdx * 90}deg)`;
+      setTimeout(() => {
+        lblEl.textContent = item.label;
+        valEl.textContent = typeof item.value === "number" && Number.isFinite(item.value) ? `${item.value.toFixed(1)} mm` : "—";
+        dots.forEach((d, i) => d.classList.toggle("on", i === rainGaugeIdx));
+        valEl.classList.remove("flip");
+      }, 170);
+    }
+
+    function updateZeroCrossBanner(temp, prevTemp, omAlerts = []) {
+      const banner = document.getElementById("alertBanner"), textEl = document.getElementById("alertText");
+      let cross = JSON.parse(localStorage.getItem(ZERO_CROSS_KEY) || "null");
+      if (typeof temp === "number" && typeof prevTemp === "number") {
+        if (prevTemp >= 0 && temp < 0) cross = { type: "freeze", msg: `Pozor: teplota klesla pod 0 °C (${temp.toFixed(1)} °C).`, at: new Date().toLocaleTimeString().slice(0, 5) };
+        else if (prevTemp <= 0 && temp > 0) cross = { type: "thaw", msg: `Pozor: teplota vystúpila nad 0 °C (${temp.toFixed(1)} °C).`, at: new Date().toLocaleTimeString().slice(0, 5) };
+        if (cross) localStorage.setItem(ZERO_CROSS_KEY, JSON.stringify(cross));
+      }
+      banner.classList.remove("freeze", "thaw", "wx-alert");
+      const parts = [];
+      if (omAlerts.length) { banner.classList.add("wx-alert"); parts.push(omAlerts[0]); }
+      if (cross?.msg) { if (!omAlerts.length) banner.classList.add(cross.type === "freeze" ? "freeze" : "thaw"); parts.push(`${cross.msg} (${cross.at})`); }
+      textEl.textContent = parts.length ? parts.join("  |  ") : `Gelnica: bez aktívnych výstrah${typeof temp === "number" ? ` · ${temp < 0 ? "pod 0 °C" : "nad 0 °C"} (${temp.toFixed(1)} °C)` : ""}.`;
+    }
+
+    function pushHistory(v) {
+      const hist = JSON.parse(localStorage.getItem(HIST_KEY) || "[]"), last = hist[hist.length - 1];
+      const lux = typeof v.lux === "number" ? v.lux : wm2ToLux(v.solarWm2);
+      const entry = { t: Date.now(), temp: v.temp, hum: v.humidity, press: v.pressureHpa, wind: v.windKmh, rain: v.precipRate ?? 0, lux: lux ?? 0 };
+      if (!last || last.temp !== entry.temp || last.hum !== entry.hum || last.press !== entry.press || last.wind !== entry.wind) {
+        hist.push(entry); if (hist.length > 120) hist.shift(); localStorage.setItem(HIST_KEY, JSON.stringify(hist));
+      }
+      return hist;
+    }
+
+    function drawDetailedSpark(svgId, minId, maxId, values, stroke, unit = "") {
+      const svg = document.getElementById(svgId); if (!svg) return;
+      const pts = (values || []).filter((x) => typeof x === "number" && Number.isFinite(x));
+      if (!pts.length) { svg.innerHTML = `<line x1="4" y1="21" x2="136" y2="21" stroke="rgba(148,163,184,0.35)" stroke-width="1.5" stroke-dasharray="3 3" />`; return; }
+      const min = Math.min(...pts), max = Math.max(...pts), span = Math.max(0.2, max - min);
+      const minEl = document.getElementById(minId), maxEl = document.getElementById(maxId);
+      if (minEl) minEl.textContent = `min ${min.toFixed(unit === "hPa" ? 1 : 0)}${unit}`;
+      if (maxEl) maxEl.textContent = `max ${max.toFixed(unit === "hPa" ? 1 : 0)}${unit}`;
+      const coords = pts.map((val, i) => [pts.length === 1 ? 70 : (i / (pts.length - 1)) * 132 + 4, 36 - ((val - min) / span) * 28]);
+      const poly = coords.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      svg.innerHTML =
+        `<line x1="4" y1="8" x2="136" y2="8" stroke="rgba(148,163,184,0.18)" stroke-width="1" />` +
+        `<line x1="4" y1="36" x2="136" y2="36" stroke="rgba(148,163,184,0.18)" stroke-width="1" />` +
+        `<polygon fill="${stroke}" opacity="0.16" points="4,38 ${poly} ${coords[coords.length - 1][0].toFixed(1)},38" />` +
+        `<polyline fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />`;
+    }
+
+    async function fetchArchiveRange(startIso, endIso, dailyMode = false) {
+      const params = dailyMode
+        ? `daily=temperature_2m_mean,relative_humidity_2m_mean,surface_pressure_mean,wind_speed_10m_max,precipitation_sum,shortwave_radiation_sum`
+        : `hourly=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,precipitation,shortwave_radiation`;
+      const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${LAT}&longitude=${LON}&start_date=${startIso}&end_date=${endIso}&${params}&timezone=Europe%2FBratislava`;
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) return null;
+      return r.json();
+    }
+
+    function avgArr(arr) {
+      const f = (arr || []).map(Number).filter(Number.isFinite);
+      return f.length ? f.reduce((a, b) => a + b, 0) / f.length : null;
+    }
+
+    async function loadHistoryDataset() {
+      const daysSk = ["ne", "po", "ut", "st", "št", "pi", "so"];
+      const todayIso = new Date().toISOString().slice(0, 10);
+
+      if (historyDate) {
+        const arch = await fetchArchiveRange(historyDate, historyDate, false);
+        if (arch?.hourly?.time?.length) {
+          return arch.hourly.time.map((iso, i) => ({
+            label: `${iso.slice(0, 10)} ${iso.slice(11, 16)}`,
+            temp: arch.hourly.temperature_2m?.[i],
+            hum: arch.hourly.relative_humidity_2m?.[i],
+            press: arch.hourly.surface_pressure?.[i],
+            wind: arch.hourly.wind_speed_10m?.[i],
+            rain: arch.hourly.precipitation?.[i] ?? 0,
+            lux: wm2ToLux(arch.hourly.shortwave_radiation?.[i]) ?? 0
+          }));
+        }
+      }
+
+      if (historyMode === "year") {
+        const startIso = `${new Date().getFullYear() - 1}-${todayIso.slice(5)}`;
+        const arch = await fetchArchiveRange(startIso, todayIso, true);
+        if (arch?.daily?.time?.length) {
+          const buckets = new Map();
+          arch.daily.time.forEach((iso, i) => {
+            const ym = iso.slice(0, 7);
+            if (!buckets.has(ym)) buckets.set(ym, { temp: [], hum: [], press: [], wind: [], rain: 0, lux: [] });
+            const b = buckets.get(ym);
+            b.temp.push(arch.daily.temperature_2m_mean?.[i]);
+            b.hum.push(arch.daily.relative_humidity_2m_mean?.[i]);
+            b.press.push(arch.daily.surface_pressure_mean?.[i]);
+            b.wind.push(arch.daily.wind_speed_10m_max?.[i]);
+            b.rain += Number(arch.daily.precipitation_sum?.[i] ?? 0);
+            const avgWm2 = (Number(arch.daily.shortwave_radiation_sum?.[i] ?? 0)) / 12;
+            b.lux.push(wm2ToLux(avgWm2) ?? 0);
+          });
+          return [...buckets.entries()].map(([ym, b]) => ({
+            label: ym,
+            temp: avgArr(b.temp), hum: avgArr(b.hum), press: avgArr(b.press),
+            wind: avgArr(b.wind), rain: b.rain, lux: avgArr(b.lux)
+          }));
+        }
+      }
+
+      if (historyMode === "month") {
+        const startDt = new Date(Date.now() - 30 * 86400000);
+        const arch = await fetchArchiveRange(startDt.toISOString().slice(0, 10), todayIso, true);
+        if (arch?.daily?.time?.length) {
+          return arch.daily.time.map((iso, i) => ({
+            label: iso,
+            temp: arch.daily.temperature_2m_mean?.[i],
+            hum: arch.daily.relative_humidity_2m_mean?.[i],
+            press: arch.daily.surface_pressure_mean?.[i],
+            wind: arch.daily.wind_speed_10m_max?.[i],
+            rain: arch.daily.precipitation_sum?.[i] ?? 0,
+            lux: wm2ToLux((Number(arch.daily.shortwave_radiation_sum?.[i] ?? 0)) / 12) ?? 0
+          }));
+        }
+      }
+
+      const hours = historyMode === "7d" ? 168 : historyMode === "48h" ? 48 : 24;
+      const rows = [];
+      if (lastOm?.hourly?.time?.length) {
+        const now = Date.now(), minTs = now - hours * 3600000, maxTs = now + 12 * 3600000;
+        lastOm.hourly.time.forEach((iso, i) => {
+          const ts = new Date(iso).getTime();
+          if (ts >= minTs && ts <= maxTs) {
+            const dt = new Date(ts);
+            rows.push({
+              label: `${daysSk[dt.getDay()]} ${iso.slice(11, 16)}`,
+              temp: lastOm.hourly.temperature_2m?.[i],
+              hum: lastOm.hourly.relative_humidity_2m?.[i],
+              press: lastOm.hourly.surface_pressure?.[i],
+              wind: lastOm.hourly.wind_speed_10m?.[i],
+              rain: lastOm.hourly.precipitation?.[i] ?? 0,
+              lux: wm2ToLux(lastOm.hourly.shortwave_radiation?.[i]) ?? 0
+            });
+          }
+        });
+      }
+      return rows.slice(-hours);
+    }
+
+    function renderHistoryChart(svgId, rows, key, stroke, extraRain = false) {
+      const svg = document.getElementById(svgId); if (!svg) return;
+      if (rows.length < 2) { svg.innerHTML = `<text x="280" y="90" text-anchor="middle" fill="#94a3b8" font-size="13">Nedostatok údajov</text>`; return; }
+      const vals = rows.map((r) => Number(r[key])).filter(Number.isFinite);
+      const min = Math.min(...vals), max = Math.max(...vals), span = Math.max(0.5, max - min);
+      const padL = 48, padR = 14, padT = 18, padB = 26, w = 560 - padL - padR, h = 168 - padT - padB;
+      const pts = rows.map((r, i) => [padL + (i / (rows.length - 1)) * w, padT + h - ((Number(r[key]) - min) / span) * h]);
+      const poly = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+      const bars = extraRain ? rows.map((r, i) => {
+        const rm = Number(r.rain || 0); if (rm <= 0) return "";
+        const bh = Math.min(h * 0.65, rm * 10);
+        const x = padL + (i / (rows.length - 1)) * w - 2;
+        return `<rect x="${x.toFixed(1)}" y="${(padT + h - bh).toFixed(1)}" width="4" height="${bh.toFixed(1)}" fill="#38bdf8" opacity="0.45" />`;
+      }).join("") : "";
+
+      svg.innerHTML =
+        `<line x1="${padL}" y1="${padT}" x2="${padL + w}" y2="${padT}" stroke="rgba(148,163,184,0.22)" stroke-width="1" />` +
+        `<line x1="${padL}" y1="${padT + h}" x2="${padL + w}" y2="${padT + h}" stroke="rgba(148,163,184,0.22)" stroke-width="1" />` +
+        `<text x="4" y="${padT + 4}" fill="#94a3b8" font-size="10.5">${max >= 1000 ? Math.round(max) : max.toFixed(1)}</text>` +
+        `<text x="4" y="${padT + h}" fill="#94a3b8" font-size="10.5">${min >= 1000 ? Math.round(min) : min.toFixed(1)}</text>` +
+        `<text x="${padL}" y="162" fill="#94a3b8" font-size="10.5">${rows[0].label}</text>` +
+        `<text x="${padL + w}" y="162" text-anchor="end" fill="#94a3b8" font-size="10.5">${rows[rows.length - 1].label}</text>` +
+        bars +
+        `<polygon fill="${stroke}" opacity="0.18" points="${padL},${padT + h} ${poly} ${padL + w},${padT + h}" />` +
+        `<polyline fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />` +
+        `<line class="h-cursor" x1="-10" y1="${padT}" x2="-10" y2="${padT + h}" stroke="#f8fafc" stroke-width="1" stroke-dasharray="3 3" opacity="0" />`;
+
+      const cursor = svg.querySelector(".h-cursor");
+      svg.onmousemove = (ev) => {
+        const rect = svg.getBoundingClientRect();
+        const rel = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+        const idx = Math.round(rel * (rows.length - 1));
+        const row = rows[idx]; if (!row) return;
+        const x = padL + (idx / (rows.length - 1)) * w;
+        cursor.setAttribute("x1", x); cursor.setAttribute("x2", x); cursor.setAttribute("opacity", "0.85");
+        document.getElementById("historyFocusTime").textContent = row.label;
+        document.getElementById("hValTemp").textContent = `${Number(row.temp).toFixed(1)} °C`;
+        document.getElementById("hValHum").textContent = `${Math.round(row.hum)} % · ${Number(row.press).toFixed(1)} hPa`;
+        document.getElementById("hValWind").textContent = `${Number(row.wind).toFixed(1)} km/h · ${Number(row.rain || 0).toFixed(1)} mm`;
+        document.getElementById("hValLux").textContent = `${Math.round(row.lux || 0).toLocaleString()} lx`;
+      };
+    }
+
+    async function openHistoryModal() {
+      document.getElementById("historyModal").classList.add("open");
+      document.getElementById("historyFocusHint").textContent = historyDate ? `Deň z kalendára: ${historyDate}` : `Režim: ${historyMode}`;
+      historyRows = await loadHistoryDataset();
+
+      const tAvg = avgArr(historyRows.map((r) => r.temp));
+      const hAvg = avgArr(historyRows.map((r) => r.hum));
+      const pAvg = avgArr(historyRows.map((r) => r.press));
+      const wMax = Math.max(0, ...historyRows.map((r) => Number(r.wind) || 0));
+      const rSum = historyRows.reduce((a, b) => a + (Number(b.rain) || 0), 0);
+      const lMax = Math.max(0, ...historyRows.map((r) => Number(r.lux) || 0));
+
+      document.getElementById("historyStats").innerHTML =
+        `<div class="hstat"><small>Priem. teplota</small><strong>${tAvg?.toFixed(1) ?? "—"} °C</strong></div>` +
+        `<div class="hstat"><small>Priem. vlhkosť</small><strong>${hAvg?.toFixed(0) ?? "—"} %</strong></div>` +
+        `<div class="hstat"><small>Priem. tlak</small><strong>${pAvg?.toFixed(1) ?? "—"} hPa</strong></div>` +
+        `<div class="hstat"><small>Max vietor / úhrn</small><strong>${wMax.toFixed(1)} km/h · ${rSum.toFixed(1)} mm</strong></div>` +
+        `<div class="hstat"><small>Max svetlo (odhad)</small><strong>${Math.round(lMax).toLocaleString()} lx</strong></div>`;
+
+      renderHistoryChart("histTempSvg", historyRows, "temp", "#ea580c");
+      renderHistoryChart("histHumSvg", historyRows, "hum", "#0284c7");
+      renderHistoryChart("histWindSvg", historyRows, "wind", "#059669", true);
+      renderHistoryChart("histLuxSvg", historyRows, "lux", "#eab308");
+
+      document.getElementById("historyTableBody").innerHTML = historyRows.slice().reverse().slice(0, 100).map((r) =>
+        `<tr><td>${r.label}</td><td>${Number(r.temp).toFixed(1)} °C</td><td>${Math.round(r.hum)} %</td><td>${Number(r.press).toFixed(1)} hPa</td><td>${Number(r.wind).toFixed(1)} km/h</td><td>${Number(r.rain || 0).toFixed(1)} mm</td><td>${Math.round(r.lux || 0).toLocaleString()} lx</td></tr>`
+      ).join("");
+    }
+
+    function renderThermometer(temp) {
+      const wrap = document.getElementById("thermoIcoWrap");
+      const color = typeof temp !== "number" ? "#0284c7" : temp <= 0 ? "#0ea5e9" : temp < 12 ? "#0284c7" : temp < 25 ? "#d97706" : "#dc2626";
+      wrap.innerHTML = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0Z" /><circle cx="12" cy="17.5" r="1.8" fill="${color}" stroke="none" /></svg>`;
+    }
+
+    function renderOutfit(temp, rainRate, windKmh) {
+      const title = document.getElementById("outfitTitle"), sub = document.getElementById("outfitSub"), wrap = document.getElementById("outfitSvgWrap");
+      let label = "Zimná bunda", desc = "vrstvy + čiapka", coat = "#38bdf8";
+      if (rainRate >= 0.5) { label = "Pršiplášť"; desc = "nepremokavá vrstva"; coat = "#60a5fa"; }
+      else if (typeof temp === "number" && temp <= 2) { label = "Zimný set"; desc = "bunda + čiapka"; coat = "#93c5fd"; }
+      else if (typeof temp === "number" && temp <= 13) { label = "Prechodná bunda"; desc = windKmh >= 20 ? "vetrovka" : "mikina/bunda"; coat = "#34d399"; }
+      else if (typeof temp === "number" && temp <= 22) { label = "Ľahká vrstva"; desc = "dlhý rukáv"; coat = "#fbbf24"; }
+      else { label = "Letný outfit"; desc = "tričko"; coat = "#f97316"; }
+      title.textContent = label; sub.textContent = desc;
+      wrap.innerHTML = `<svg width="24" height="28" viewBox="0 0 24 28"><circle cx="12" cy="5.5" r="3.2" fill="#94a3b8" /><path d="M6 12.5 L12 10 L18 12.5 L16.5 20 L14 20 L14 26 L10 26 L10 20 L7.5 20 Z" fill="${coat}" /></svg>`;
+    }
+
+    function wmoLabel(c, isDay) {
+      if (c === 0) return isDay ? "Jasno" : "Jasná noc";
+      if (c <= 2) return isDay ? "Prevažne jasno" : "Mierne oblačno";
+      if (c === 3) return "Zamračené"; if (c <= 48) return "Hmla"; if (c <= 67) return "Dážď"; if (c <= 77) return "Sneženie"; return "Prehánky";
+    }
+
+    function wxSvg(code, isDay, size = 28) {
+      const sun = `<g class="wx-spin"><circle cx="32" cy="32" r="10" fill="#fbbf24"/><g stroke="#fbbf24" stroke-width="3" stroke-linecap="round"><line x1="32" y1="9" x2="32" y2="15"/><line x1="32" y1="49" x2="32" y2="55"/><line x1="9" y1="32" x2="15" y2="32"/><line x1="49" y1="32" x2="55" y2="32"/></g></g>`;
+      const moon = `<path class="wx-pulse" d="M41 42A15 15 0 0 1 25 18a14 14 0 1 0 16 24Z" fill="#e2e8f0"/>`;
+      const cloud = `<g class="wx-float"><path d="M21 44h23a9 9 0 0 0 1.2-17.9A13 13 0 0 0 20.5 29 7.5 7.5 0 0 0 21 44Z" fill="#cbd5e1"/></g>`;
+      const rainDrops = `<g fill="#38bdf8"><circle class="wx-drop-1" cx="24" cy="48" r="2.3"/><circle class="wx-drop-2" cx="33" cy="50" r="2.3"/><circle class="wx-drop-3" cx="42" cy="48" r="2.3"/></g>`;
+      const inner = code === 0 ? (isDay ? sun : moon) : code <= 2 ? ((isDay ? sun : moon) + cloud) : code <= 67 ? (cloud + rainDrops) : cloud;
+      return `<svg class="wx-svg" width="${size}" height="${size}" viewBox="0 0 64 64">${inner}</svg>`;
+    }
+
+    function getMoonPhase(date = new Date()) {
+      const synodic = 29.53058867, refNew = Date.UTC(2000, 0, 6, 18, 14, 0);
+      const age = (((date.getTime() - refNew) / 86400000) % synodic + synodic) % synodic;
+      const phase = age / synodic, illum = Math.round((1 - Math.cos(2 * Math.PI * phase)) * 50);
+      let name = "Nov";
+      if (phase < 0.03 || phase >= 0.97) name = "Nov"; else if (phase < 0.22) name = "Dorastajúci kosák"; else if (phase < 0.28) name = "Prvá štvrť";
+      else if (phase < 0.47) name = "Dorastajúci mesiac"; else if (phase < 0.53) name = "Spln"; else if (phase < 0.72) name = "Cúvajúci mesiac";
+      else if (phase < 0.78) name = "Posledná štvrť"; else name = "Cúvajúci kosák";
+      const r = 10.5, k = Math.cos(2 * Math.PI * phase), rx = Math.max(0.4, Math.abs(k) * r), waxing = phase < 0.5;
+      const pathD = illum >= 98 ? `M 14 ${14 - r} A ${r} ${r} 0 1 0 14 ${14 + r} A ${r} ${r} 0 1 0 14 ${14 - r} Z`
+        : illum <= 2 ? "" : waxing ? `M 14 ${14 - r} A ${r} ${r} 0 0 1 14 ${14 + r} A ${rx} ${r} 0 0 ${k > 0 ? 0 : 1} 14 ${14 - r} Z`
+        : `M 14 ${14 - r} A ${r} ${r} 0 0 0 14 ${14 + r} A ${rx} ${r} 0 0 ${k > 0 ? 1 : 0} 14 ${14 - r} Z`;
+      const svg = `<svg width="26" height="26" viewBox="0 0 28 28"><circle cx="14" cy="14" r="${r}" fill="#1e293b" stroke="rgba(148,163,184,0.45)" stroke-width="1.2"/>${pathD ? `<path d="${pathD}" fill="#f8fafc"/>` : ""}</svg>`;
+      return { name, illum, age: age.toFixed(1), svg };
+    }
+
+    function setTrend(id, cur, prev, nTh, rTh, circular = false) {
+      const el = document.getElementById(id); if (!el) return;
+      el.classList.remove("flat", "chg", "rad");
+      if (typeof cur !== "number" || typeof prev !== "number") { el.textContent = "→"; el.classList.add("flat"); return; }
+      let d = cur - prev; if (circular) d = ((d + 180) % 360 + 360) % 360 - 180;
+      const abs = Math.abs(d);
+      el.textContent = abs < nTh ? "→" : (d > 0 ? "↗" : "↘");
+      el.classList.add(abs < nTh ? "flat" : abs >= rTh ? "rad" : "chg");
+    }
+
+    function updateRainDropAndGauge(v, om) {
+      const rate = Math.max(0, Number(v.precipRate ?? v.rainRate ?? 0) || 0);
+      const rain24 = typeof v.precipMm === "number" ? Math.max(0, v.precipMm) : null;
+      const om7d = Array.isArray(om?.daily?.precipitation_sum) ? om.daily.precipitation_sum.reduce((a, b) => a + (Number(b) || 0), 0) : null;
+      rainGaugeItems = [
+        { key: "1h", label: "1H", value: rate > 0 ? rate : null },
+        { key: "24h", label: "24H", value: rain24 },
+        { key: "7d", label: "7D", value: typeof v.precip7dMm === "number" ? v.precip7dMm : om7d },
+        { key: "30d", label: "30D", value: typeof v.precip30dMm === "number" ? v.precip30dMm : null }
+      ];
+      renderRainGauge();
+      document.getElementById("rainRateVal").textContent = `${rate.toFixed(1)} mm/h`;
+      const fillPct = rate <= 0.05 ? 0 : rate < 2.5 ? 35 : rate < 7.6 ? 62 : 85;
+      const fillHeight = (56 * fillPct) / 100, yTop = 56 - fillHeight;
+      document.getElementById("rainFillRect").setAttribute("y", String(yTop));
+      document.getElementById("rainFillRect").setAttribute("height", String(fillHeight));
+      document.getElementById("rainIntensityBadge").textContent = fillPct === 0 ? "Bez zrážok" : "Zrážky";
+    }
+
+    function computeLoad(v) {
+      const t = v.feelsLike ?? v.temp, w = v.windKmh ?? 0;
+      if (t <= -5 || w >= 35) return { cls: "ext", label: "Vysoká", detail: "mráz/vietor" };
+      if (t <= 4 || w >= 20) return { cls: "mod", label: "Mierna", detail: "chladno" };
+      return { cls: "low", label: "Nízka", detail: "pohoda" };
+    }
+
+    function applyTheme(mode) {
+      const dark = mode === "dark" || (mode === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.body.classList.toggle("theme-light", !dark);
+      document.querySelectorAll(".seg button").forEach((b) => b.classList.toggle("active", b.dataset.theme === mode));
+      localStorage.setItem("gl5_theme", mode);
+    }
+
+    function updateSunArc(sunriseIso, sunsetIso) {
+      if (!sunriseIso || !sunsetIso) return;
+      const sr = new Date(sunriseIso), ss = new Date(sunsetIso), now = new Date();
+      document.getElementById("sunrise").textContent = sr.toTimeString().slice(0, 5);
+      document.getElementById("sunset").textContent = ss.toTimeString().slice(0, 5);
+      const durMin = Math.max(0, Math.round((ss - sr) / 60000));
+      document.getElementById("dayLen").textContent = `${Math.floor(durMin / 60)}h ${durMin % 60}m`;
+      const sceneMode = document.getElementById("sceneSelect").value;
+      const isDaytime = sceneMode === "day" ? true : sceneMode === "night" ? false : (now >= sr && now <= ss);
+      const p = isDaytime ? Math.min(1, Math.max(0, (now - sr) / (ss - sr))) : 0;
+      const arc = document.getElementById("sunArcActive");
+      arc.style.strokeDashoffset = String(420 * (1 - p)); arc.setAttribute("opacity", isDaytime ? "1" : "0.18");
+      const ang = Math.PI * (1 - p), cx = 160 + 136 * Math.cos(ang), cy = 122 - 92 * Math.sin(ang);
+      document.getElementById("celestialMarker").setAttribute("transform", `translate(${cx}, ${cy})`);
+      const halo = document.getElementById("celestialHalo");
+      halo.setAttribute("fill", isDaytime ? "#fbbf24" : "#cbd5e1"); halo.setAttribute("r", isDaytime ? "26" : "22");
+      document.getElementById("celestialIcon").innerHTML = isDaytime
+        ? `<circle r="13" fill="#facc15" stroke="#fef08a" stroke-width="2"/><g stroke="#fde047" stroke-width="2.4" stroke-linecap="round"><line x1="0" y1="-21" x2="0" y2="-16"/><line x1="0" y1="16" x2="0" y2="21"/><line x1="-21" y1="0" x2="-16" y2="0"/><line x1="16" y1="0" x2="21" y2="0"/></g>`
+        : `<path d="M 6 8 A 12 12 0 0 1 -6 -10 A 11 11 0 1 0 6 8 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/><circle cx="-3" cy="-2" r="2.2" fill="#94a3b8" opacity="0.5"/>`;
+      const moon = getMoonPhase(now);
+      document.getElementById("moonSvgWrap").innerHTML = moon.svg;
+      document.getElementById("moonPhaseName").textContent = moon.name;
+      document.getElementById("moonDetail").textContent = `Osvetlenie ${moon.illum}% · ${moon.age} dňa`;
+      document.getElementById("sceneLabel").textContent = isDaytime ? "Deň" : "Noc";
+    }
+
+    function renderForecastViews(om) {
+      if (!om?.daily?.time?.length) return;
+      const dList = document.getElementById("dailyList"), hList = document.getElementById("hourlyForecastList");
+      dList.style.display = forecastMode === "daily" ? "flex" : "none";
+      hList.style.display = forecastMode === "hourly" ? "grid" : "none";
+      const minAll = Math.min(...om.daily.temperature_2m_min), maxAll = Math.max(...om.daily.temperature_2m_max), span = Math.max(1, maxAll - minAll);
+      const daysSk = ["ne", "po", "ut", "st", "št", "pi", "so"];
+      dList.innerHTML = "";
+      om.daily.time.forEach((iso, i) => {
+        const dt = new Date(iso + "T12:00:00"), lo = Math.round(om.daily.temperature_2m_min[i]), hi = Math.round(om.daily.temperature_2m_max[i]);
+        const rMm = Number(om.daily.precipitation_sum?.[i] ?? 0), rProb = Number(om.daily.precipitation_probability_max?.[i] ?? 0);
+        const row = document.createElement("div"); row.className = "day-row";
+        row.innerHTML = `<div>${daysSk[dt.getDay()]}</div><div>${wxSvg(om.daily.weather_code[i], true, 26)}</div><div class="day-rain">${rMm.toFixed(1)}mm · ${rProb}%</div><div class="bar-track"><div class="bar-fill" style="left:${((lo - minAll) / span) * 100}%;width:${Math.max(8, ((hi - lo) / span) * 100)}%"></div></div><div class="day-range">${lo}° / <strong>${hi}°</strong></div>`;
+        row.addEventListener("click", () => { forecastMode = "hourly"; document.getElementById("tabHourly").classList.add("active"); document.getElementById("tabDaily").classList.remove("active"); renderForecastViews(om); });
+        dList.appendChild(row);
+      });
+      if (om.hourly?.time?.length) {
+        hList.innerHTML = "";
+        const nowIso = new Date().toISOString().slice(0, 13), start = Math.max(0, om.hourly.time.findIndex((t) => t.startsWith(nowIso)));
+        for (let i = start; i < Math.min(start + 48, om.hourly.time.length); i++) {
+          const dt = new Date(om.hourly.time[i]), div = document.createElement("div"); div.className = "hf-item";
+          div.innerHTML = `<div class="hf-day">${daysSk[dt.getDay()]} ${om.hourly.time[i].slice(11, 16)}</div><div style="display:flex;justify-content:center;margin:4px 0;">${wxSvg(om.hourly.weather_code[i], Boolean(om.hourly.is_day[i]), 26)}</div><strong>${Math.round(om.hourly.temperature_2m[i])}°C</strong><div class="hf-rain">${Number(om.hourly.precipitation?.[i] ?? 0).toFixed(1)}mm · ${om.hourly.precipitation_probability?.[i] ?? 0}%</div>`;
+          hList.appendChild(div);
+        }
+      }
+    }
+
+    function renderIndoor(d) {
+      const ov = JSON.parse(localStorage.getItem("gl5_indoor_override_v1") || "null") || {};
+      const t = typeof d?.indoorTemp === "number" ? d.indoorTemp : ov.indoorTemp, h = typeof d?.indoorHumidity === "number" ? d.indoorHumidity : ov.indoorHumidity;
+      document.getElementById("indoorText").textContent = `${typeof t === "number" ? t.toFixed(1) + "°C" : "--.-°C"} · ${typeof h === "number" ? Math.round(h) + "%" : "--%"}`;
+    }
+
+    async function loadAll() {
+      let v = null, om = null;
+      try { const r = await fetch("/api/vevor", { cache: "no-store" }); if (r.ok) v = await r.json(); } catch (_) {}
+      try {
+        const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=weather_code,is_day,wind_gusts_10m&past_days=7&hourly=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,wind_direction_10m,precipitation_probability,precipitation,shortwave_radiation,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset&timezone=Europe%2FBratislava&forecast_days=7`, { cache: "no-store" });
+        if (r.ok) { om = await r.json(); lastOm = om; }
+      } catch (_) { om = lastOm; }
+
+      const prev = JSON.parse(localStorage.getItem(PREV_KEY) || "null") || {};
+      const omAlerts = [];
+      if (om?.current?.wind_gusts_10m >= 60) omAlerts.push(`Silné nárazy vetra ${Math.round(om.current.wind_gusts_10m)} km/h`);
+      if (om?.daily?.precipitation_sum?.[0] >= 15) omAlerts.push(`Výdatné zrážky ${om.daily.precipitation_sum[0].toFixed(1)} mm`);
+
+      if (v && typeof v.temp === "number") {
+        document.getElementById("statusText").textContent = `Vevor LIVE cez ${v.source || "api"} (${v.stationId || "IGELNI24"}) · ${v.updatedAt || ""}`;
+        updateZeroCrossBanner(v.temp, prev.temp, omAlerts);
+        setTrend("trendHero", v.temp, prev.temp, 0.2, 1.5); setTrend("trendTemp", v.temp, prev.temp, 0.2, 1.5);
+        setTrend("trendHum", v.humidity, prev.humidity, 1.5, 8.0); setTrend("trendPress", v.pressureHpa, prev.pressureHpa, 0.5, 2.0);
+        setTrend("trendWind", v.windKmh, prev.windKmh, 2.0, 12.0); setTrend("trendDir", v.windDir, prev.windDir, 15, 75, true);
+        setTrend("trendRain", v.precipMm, prev.precipMm, 0.2, 3.0); setTrend("trendDew", v.dewPoint, prev.dewPoint, 0.2, 1.5);
+        localStorage.setItem(PREV_KEY, JSON.stringify({ temp: v.temp, humidity: v.humidity, pressureHpa: v.pressureHpa, windKmh: v.windKmh, windDir: v.windDir, precipMm: v.precipMm, dewPoint: v.dewPoint }));
+        const hist = pushHistory(v);
+        const pick = (k, omK) => { const b = hist.map((x) => x[k]).filter((n) => typeof n === "number"); return b.length >= 6 ? b : [...(om?.hourly?.[omK] || []).slice(0, 14), ...b]; };
+        drawDetailedSpark("sparkTemp", "sparkTempMin", "sparkTempMax", pick("temp", "temperature_2m"), "#ea580c", "°");
+        drawDetailedSpark("sparkHum", "sparkHumMin", "sparkHumMax", pick("hum", "relative_humidity_2m"), "#0284c7", "%");
+        drawDetailedSpark("sparkPress", "sparkPressMin", "sparkPressMax", pick("press", "surface_pressure"), "#7c3aed", "hPa");
+        drawDetailedSpark("sparkWind", "sparkWindMin", "sparkWindMax", pick("wind", "wind_speed_10m"), "#059669", "");
+        drawDetailedSpark("sparkDir", "sparkDirMin", "sparkDirMax", pick("dir", "wind_direction_10m"), "#64748b", "°");
+        document.getElementById("heroTemp").textContent = fmtTemp(v.temp, 1);
+        document.getElementById("feelsLike").textContent = fmtTemp(v.feelsLike ?? v.temp, 1);
+        document.getElementById("dewPoint").textContent = fmtTemp(v.dewPoint, 1);
+        document.getElementById("kpiTemp").textContent = fmtTemp(v.temp, 1); renderThermometer(v.temp);
+        document.getElementById("kpiHum").textContent = typeof v.humidity === "number" ? `${Math.round(v.humidity)}%` : "—";
+        document.getElementById("kpiDew").textContent = fmtTemp(v.dewPoint, 1);
+        document.getElementById("kpiPress").textContent = typeof v.pressureHpa === "number" ? `${v.pressureHpa.toFixed(1)} hPa` : "—";
+        document.getElementById("kpiWind").textContent = typeof v.windKmh === "number" ? `${v.windKmh.toFixed(1)} km/h` : "—";
+        document.getElementById("kpiGust").textContent = typeof v.gustKmh === "number" ? `Nárazy: ${v.gustKmh.toFixed(1)} km/h` : "Nárazy: —";
+        document.getElementById("kpiDir").textContent = typeof v.windDir === "number" ? `${Math.round(v.windDir)}°` : "—";
+        document.getElementById("kpiDirSub").textContent = `${degToDir(v.windDir)} · Priemer: ${typeof v.windKmh === "number" ? v.windKmh.toFixed(1) + " km/h" : "—"}`;
+        if (typeof v.windDir === "number") document.getElementById("windCompassNeedle").style.transform = `rotate(${v.windDir}deg)`;
+        updateRainDropAndGauge(v, om);
+        renderOutfit(v.feelsLike ?? v.temp, Number(v.precipRate ?? 0) || 0, v.windKmh ?? 0);
+        document.getElementById("kpiUv").textContent = typeof v.uv === "number" ? v.uv.toFixed(1) : "—";
+        document.getElementById("kpiSolar").textContent = typeof v.solarWm2 === "number" ? `${Math.round(v.solarWm2)} W/m²` : "—";
+        const lux = typeof v.lux === "number" ? v.lux : wm2ToLux(v.solarWm2);
+        document.getElementById("kpiLux").textContent = lux !== null ? `~${lux.toLocaleString()} lx` : "—";
+        const load = computeLoad(v);
+        document.getElementById("loadPill").className = `load-pill ${load.cls}`;
+        document.getElementById("loadPill").textContent = `Záťaž: ${load.label}`;
+        document.getElementById("loadDetail").textContent = `${load.label} (${load.detail})`;
+        renderIndoor(v);
+      }
+
+      if (om?.current) {
+        const isDay = Boolean(om.current.is_day), code = om.current.weather_code;
+        document.getElementById("heroIcon").innerHTML = wxSvg(code, isDay, 24);
+        document.getElementById("heroCondText").textContent = wmoLabel(code, isDay);
+        const hGrid = document.getElementById("hourlyGrid"); hGrid.innerHTML = "";
+        const nowHour = new Date().toISOString().slice(0, 13), startIdx = Math.max(0, (om.hourly.time || []).findIndex((t) => t.startsWith(nowHour)));
+        for (let i = startIdx; i < Math.min(startIdx + 8, om.hourly.time.length); i++) {
+          const div = document.createElement("div"); div.className = "hour-item";
+          div.innerHTML = `<div class="t">${om.hourly.time[i].slice(11, 16)}</div><div class="ico">${wxSvg(om.hourly.weather_code[i], Boolean(om.hourly.is_day[i]), 28)}</div><div class="v">${Math.round(om.hourly.temperature_2m[i])}°</div>`;
+          hGrid.appendChild(div);
+        }
+        if (om.daily?.time?.length) { updateSunArc(om.daily.sunrise[0], om.daily.sunset[0]); renderForecastViews(om); }
+      }
+    }
+
+    document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => applyTheme(b.dataset.theme)));
+    document.getElementById("historyBtn").addEventListener("click", openHistoryModal);
+    document.getElementById("closeHistoryBtn").addEventListener("click", () => document.getElementById("historyModal").classList.remove("open"));
+    document.getElementById("historyModal").addEventListener("click", (e) => { if (e.target.id === "historyModal") e.currentTarget.classList.remove("open"); });
+    document.querySelectorAll(".hmode").forEach((btn) => btn.addEventListener("click", () => {
+      historyMode = btn.dataset.hmode; historyDate = ""; document.getElementById("historyDateInput").value = "";
+      document.querySelectorAll(".hmode").forEach((b) => b.classList.toggle("active", b === btn));
+      openHistoryModal();
+    }));
+    document.getElementById("historyDateInput").addEventListener("change", (e) => { historyDate = e.target.value; openHistoryModal(); });
+    document.getElementById("historyTodayBtn").addEventListener("click", () => { historyDate = ""; document.getElementById("historyDateInput").value = ""; openHistoryModal(); });
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      if (!historyRows.length) return;
+      const lines = ["obdobie,teplota_C,vlhkost_pct,tlak_hPa,vietor_kmh,zrazky_mm,svetlo_lx",
+        ...historyRows.map((r) => `${r.label},${r.temp},${r.hum},${r.press},${r.wind},${r.rain},${r.lux}`)];
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "gelnica-historia.csv"; a.click();
+    });
+    document.getElementById("sceneSelect").addEventListener("change", () => { if (lastOm?.daily?.time?.length) updateSunArc(lastOm.daily.sunrise[0], lastOm.daily.sunset[0]); });
+    document.getElementById("refreshBtn").addEventListener("click", loadAll);
+    document.getElementById("rainGaugeDrum").addEventListener("click", () => { rainGaugeIdx = (rainGaugeIdx + 1) % rainGaugeItems.length; renderRainGauge(); });
+    document.getElementById("tabDaily").addEventListener("click", () => { forecastMode = "daily"; document.getElementById("tabDaily").classList.add("active"); document.getElementById("tabHourly").classList.remove("active"); if (lastOm) renderForecastViews(lastOm); });
+    document.getElementById("tabHourly").addEventListener("click", () => { forecastMode = "hourly"; document.getElementById("tabHourly").classList.add("active"); document.getElementById("tabDaily").classList.remove("active"); if (lastOm) renderForecastViews(lastOm); });
+
+    
+    const CAMS = [
+      {
+        id: "kojsovka",
+        name: "Kojsovská hoľa (SHMÚ · hdcam16)",
+        note: "Hrebeň Volovských vrchov pri Gelnici",
+        pageUrl: "https://www.shmu.sk/sk/?page=2266&id=&kamera=hdcam16",
+        imgUrl: ""
+      },
+      {
+        id: "mnisek",
+        name: "Mníšek nad Hnilcom",
+        note: "Údolie Hnilca južne od Gelnice",
+        pageUrl: "https://webcam.mnisek.sk/",
+        imgUrl: "https://webcam.mnisek.sk/webcam.jpg"
+      }
+    ];
+    function openCamsModal() {
+      const grid = document.getElementById("camsGrid");
+      const ts = Date.now();
+      grid.innerHTML = CAMS.map((c) => {
+        const imgBlock = c.imgUrl
+          ? `<img src="${c.imgUrl}?t=${ts}" alt="${c.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" /><div class="cam-fallback" style="display:none;">Náhľad sa nepodarilo načítať priamo (blokovanie/CORS).<br/>Otvor kameru v novom okne.</div>`
+          : `<div class="cam-fallback">SHMÚ kamera sa zobrazuje na oficiálnej stránke (priamy náhľad obrázka nie je vložený).<br/><small>${c.note}</small></div>`;
+        return `
+          <div class="cam-card">
+            <div class="eyebrow">${c.name}</div>
+            <div class="cam-thumb">${imgBlock}</div>
+            <div class="cam-foot">
+              <span>${c.note}</span>
+              <a href="${c.pageUrl}" target="_blank" rel="noopener noreferrer">Otvoriť kameru ↗</a>
+            </div>
+          </div>
+        `;
+      }).join("");
+      document.getElementById("camsModal").classList.add("open");
+    }
+    document.getElementById("camsBtn")?.addEventListener("click", openCamsModal);
+    document.getElementById("closeCamsBtn")?.addEventListener("click", () => document.getElementById("camsModal").classList.remove("open"));
+    document.getElementById("camsModal")?.addEventListener("click", (e) => { if (e.target.id === "camsModal") e.currentTarget.classList.remove("open"); });
+
+    applyTheme(localStorage.getItem("gl5_theme") || "dark");
+    loadAll();
+    setInterval(loadAll, 5 * 60 * 1000);
+    setInterval(() => { rainGaugeIdx = (rainGaugeIdx + 1) % rainGaugeItems.length; renderRainGauge(); }, 4000);
+  </script>
+</body>
+</html>
